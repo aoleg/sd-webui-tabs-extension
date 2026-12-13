@@ -7,6 +7,10 @@ from modules.shared import opts
 
 CONFIG_FILE = os.path.join(scripts.basedir(), "tab_configs.csv")
 
+# Gradio 5+ leaves visible=False blocks out of the DOM; a "hidden" Group stays mounted but is not shown
+HIDDEN = "hidden" if int(gr.__version__.split(".")[0]) >= 5 else False
+Hidden = gr.Group if HIDDEN else gr.Column  # Gradio 6 Column ignores "hidden"
+
 
 class TabsEx(scripts.Script):
     sorting_priority = 8192
@@ -30,7 +34,7 @@ class TabsEx(scripts.Script):
             return None
 
         if getattr(opts, "tabs_ex_scripts_toggle", False):
-            with gr.Group(visible=False):
+            with gr.Group(visible=HIDDEN):
                 TabsEx.s_toggles = [
                     gr.Button("T", elem_id="TABSEX_txt2img_s_toggle", interactive=True),
                     gr.State(value="None"),
@@ -41,7 +45,7 @@ class TabsEx(scripts.Script):
             for comp in TabsEx.s_toggles:
                 comp.do_not_save_to_config = True
 
-        with gr.Column(visible=False):
+        with Hidden(visible=HIDDEN):
             dummy = gr.Checkbox(
                 label="Enable",
                 elem_id="TABSEX_CHECKBOX",

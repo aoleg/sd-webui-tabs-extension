@@ -26,9 +26,12 @@ class TabsExtensionParser {
      * @param {HTMLDivElement} accordion @returns {HTMLDivElement}
      */
     static #firstContent(accordion) {
+        // Gradio 6 marks hidden blocks with "hidden" / "hidden-css" instead of "hide"
+        const skip = ["hide", "hidden", "hidden-css", "label-wrap"];
+
         return (
             [...accordion.children].find(
-                (div) => !div.classList.contains("hide") && !div.classList.contains("label-wrap") && div.children.length > 0,
+                (div) => !skip.some((cls) => div.classList.contains(cls)) && div.children.length > 0,
             ) ?? null
         );
     }
@@ -120,6 +123,51 @@ class TabsExtensionParser {
     }
 
     /**
+     * Gradio 6 only mounts the content of an Accordion once it is opened;
+     * so open and close the unmounted ones (the content stays mounted afterwards)
+     * @param {string} mode 'txt' | 'img'
+     * @returns {Promise<void>}
+     */
+    static async mount(mode) {
+        const container = document.getElementById(`${mode}2img_script_container`);
+
+        const accordions = [...container.querySelector(".styler").children].map((node) => node.querySelector(".gradio-accordion"));
+        accordions.push(document.getElementById(`extra_options_${mode}2img`));
+
+        const mounted = (accordion) => this.#firstContent(accordion)?.querySelector(".block") != null;
+        const closed = accordions.filter(
+            (accordion) =>
+                accordion?.classList.contains("gradio-accordion") &&
+                accordion.querySelector(".label-wrap")?.classList.contains("open") === false &&
+                !mounted(accordion),
+        );
+
+        if (closed.length === 0) return;
+
+        // Opening an InputAccordion would also enable it
+        const hooks = closed.filter((accordion) => accordion.visibleCheckbox != null).map((accordion) => [accordion, accordion.visibleCheckbox, accordion.onVisibleCheckboxChange]);
+        for (const [accordion] of hooks) {
+            accordion.visibleCheckbox = { checked: null };
+            accordion.onVisibleCheckboxChange = () => { };
+        }
+
+        const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        container.style.visibility = "hidden";
+
+        for (const accordion of closed) accordion.querySelector(".label-wrap").click();
+        for (let attempts = 40; attempts > 0 && !closed.every(mounted); attempts--) await wait(50);
+        for (const accordion of closed) accordion.querySelector(".label-wrap").click();
+        await wait(50);
+
+        container.style.visibility = "";
+
+        for (const [accordion, checkbox, onChange] of hooks) {
+            accordion.visibleCheckbox = checkbox;
+            accordion.onVisibleCheckboxChange = onChange;
+        }
+    }
+
+    /**
      * @param {string} mode 'txt' | 'img'
      * @param {string[]} keep
      * @returns {{string: HTMLDivElement}}
@@ -129,9 +177,11 @@ class TabsExtensionParser {
 
         // Get all Extensions & Scripts
         const container = document.getElementById(`${mode}2img_script_container`);
+        const styler = container.querySelector(".styler");
+        let scriptsForm = null;
 
         // Snapshot: nodes get moved while parsing
-        Array.from(container.querySelector(".styler").children).forEach((node) => {
+        Array.from(styler.children).forEach((node) => {
             if (validExtensions["Scripts"] != null) {
                 validExtensions["Scripts"].appendChild(node);
                 return;
@@ -139,7 +189,27 @@ class TabsExtensionParser {
 
             const [name, content] = this.#parseObject(node, keep);
             if (name != null) validExtensions[name] = content;
+            if (name === "Scripts") scriptsForm = node;
         });
+
+        // Gradio 6 only mounts the UI of a Script once it is selected,
+        // and does not remove it once moved; only one Script is shown at a time
+        if (scriptsForm != null) {
+            const dropdown = validExtensions["Scripts"].querySelector("input");
+            let shown = [];
+
+            new MutationObserver((mutations) => {
+                const added = mutations
+                    .flatMap(({ addedNodes }) => [...addedNodes])
+                    .filter((node) => node.nodeType === Node.ELEMENT_NODE && scriptsForm.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+                if (added.length === 0 && dropdown.value !== "None") return;
+
+                for (const node of shown) node.remove();
+                shown = added;
+                validExtensions["Scripts"].append(...added);
+            }).observe(styler, { childList: true });
+        }
 
         const [extra, options] = this.#extra_options(mode);
         if (extra != null) validExtensions[extra] = options;

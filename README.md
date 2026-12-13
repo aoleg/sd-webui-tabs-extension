@@ -3,6 +3,8 @@ This is an Extension for the [Automatic1111 Webui](https://github.com/AUTOMATIC1
 
 > Compatible with [Forge](https://github.com/lllyasviel/stable-diffusion-webui-forge)
 
+> Compatible with [reForge](https://github.com/Panchovix/stable-diffusion-webui-reForge) *(Gradio 6)*
+
 <p align="center">
 <img src="ui.png" width=768><br>
 <sup>(<a href="https://github.com/Haoming02/catppuccin-theme">Catppuccin Theme</a>)</sup>

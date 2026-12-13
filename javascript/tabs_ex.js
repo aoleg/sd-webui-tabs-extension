@@ -190,43 +190,83 @@ class TabsExtension {
         return configs;
     }
 
-    static init() {
+    /** @param {string} mode 'txt' | 'img' @param {{string: {string: string}}} configs @returns {Promise<boolean>} */
+    static async #setup(mode, configs) {
+        const keepExtensions = Object.keys(configs[mode]).filter((ext) => configs[mode][ext] === "keep");
+
+        try {
+            await TabsExtensionParser.mount(mode);
+            const parsed = TabsExtensionParser.parse(mode, keepExtensions);
+            const extensions = this.#sort_extensions(parsed, configs[mode]);
+
+            configs[mode] = this.#setup_tabs(mode, extensions, configs[mode]);
+
+            if (this.#config.container)
+                document.getElementById(`${mode}2img_script_container`).querySelector(".styler").style.display = "none";
+
+            return true;
+        } catch (e) {
+            alert(`[TabsExtension] Something went wrong during ${mode}2img setup:\n${e}`);
+            return false;
+        }
+    }
+
+    /** @param {{string: {string: string}}} configs */
+    static #save(configs) {
+        try {
+            this.#config.saveConfigs(configs);
+        } catch (e) {
+            alert(`[TabsExtension] Something went wrong while saving configs:\n${e}`);
+        }
+    }
+
+    /**
+     * reForge loads the "opts" and sets up the InputAccordions after onUiLoaded
+     * @param {string[]} modes @param {() => void} callback
+     */
+    static whenReady(modes, callback) {
+        const selector = modes.map((mode) => `#${mode}2img_script_container .input-accordion`).join(", ");
+        let attempts = 100;
+
+        const check = () => {
+            const ready =
+                !(typeof opts === "object" && Object.keys(opts).length === 0) &&
+                [...document.querySelectorAll(selector)].every((accordion) => accordion.visibleCheckbox != null);
+
+            if (!ready && attempts-- > 0) return setTimeout(check, 50);
+            setTimeout(callback, TabsExtensionConfigs.delay);
+        };
+
+        check();
+    }
+
+    static async init() {
         this.#config = new TabsExtensionConfigs();
         const configs = this.#config.parseConfigs();
-        const processedConfigs = {};
+        let success = false;
 
         for (const mode of ["txt", "img"]) {
-            const keepExtensions = Object.keys(configs[mode]).filter((ext) => configs[mode][ext] === "keep");
-
-            try {
-                const parsed = TabsExtensionParser.parse(mode, keepExtensions);
-                const extensions = this.#sort_extensions(parsed, configs[mode]);
-
-                processedConfigs[mode] = this.#setup_tabs(mode, extensions, configs[mode]);
-
-                if (this.#config.container)
-                    document.getElementById(`${mode}2img_script_container`).querySelector(".styler").style.display = "none";
-            } catch (e) {
-                alert(`[TabsExtension] Something went wrong during ${mode}2img setup:\n${e}`);
+            // reForge only mounts the content of a tab once it is opened
+            if (document.getElementById(`${mode}2img_script_container`) == null && typeof onElementMounted === "function") {
+                let done = false;
+                onElementMounted(`#${mode}2img_script_container`, () => {
+                    if (done) return;
+                    done = true;
+                    this.whenReady([mode], async () => (await this.#setup(mode, configs)) && this.#save(configs));
+                });
+                continue;
             }
+
+            success = (await this.#setup(mode, configs)) || success;
         }
 
-        // shortcut: only save if at least one mode succeeded; upgrade: handle partial failure per mode
-        if (Object.keys(processedConfigs).length > 0) {
-            try {
-                this.#config.saveConfigs(processedConfigs);
-            } catch (e) {
-                alert(`[TabsExtension] Something went wrong while saving configs:\n${e}`);
-            }
-        }
+        // only save if at least one mode succeeded
+        if (success) this.#save(configs);
 
         document.addEventListener("click", () => this.#refreshEnableCheckbox());
     }
 }
 
 (function () {
-    onUiLoaded(() => {
-        const delay = document.getElementById("setting_tabs_ex_delay")?.querySelector("input[type=range]")?.value ?? 50;
-        setTimeout(() => TabsExtension.init(), delay);
-    });
+    onUiLoaded(() => TabsExtension.whenReady(["txt", "img"], () => TabsExtension.init()));
 })();

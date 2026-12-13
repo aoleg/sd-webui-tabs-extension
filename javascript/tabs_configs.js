@@ -12,8 +12,29 @@ class TabsExtensionConfigs {
     /** @returns {boolean} */ get rmb() { return this.#settings.rmb; }
     /** @returns {boolean} */ get version() { return this.#settings.version; }
 
+    /** @returns {number} */
+    static get delay() {
+        const value = TabsExtensionConfigs.#option("delay");
+        if (value != null) return Number(value);
+        return document.getElementById("setting_tabs_ex_delay")?.querySelector("input[type=range]")?.value ?? 50;
+    }
+
+    /**
+     * Read from the global "opts" first, as the Settings tab may not be mounted yet (reForge)
+     * @param {string} key @returns {any}
+     */
+    static #option(key) {
+        return typeof opts === "object" ? opts?.[`tabs_ex_${key}`] : undefined;
+    }
+
     constructor() {
         for (const key of TabsExtensionConfigs.#keys) {
+            const value = TabsExtensionConfigs.#option(key);
+            if (typeof value === "boolean") {
+                this.#settings[key] = value;
+                continue;
+            }
+
             const element = document.getElementById(`setting_tabs_ex_${key}`)?.querySelector("input[type=checkbox]");
             this.#settings[key] = element?.checked ?? false;
         }
@@ -61,7 +82,11 @@ class TabsExtensionConfigs {
         const label = document.getElementById("TABSEX_LBL").querySelector("textarea");
         const data = [",txt,img"];
 
-        for (const key of Object.keys(config["txt"])) data.push([key, config["txt"][key], config["img"][key]].join(","));
+        // a mode may not be set up yet (reForge mounts img2img once it is opened)
+        const keys = new Set([...Object.keys(config["txt"]), ...Object.keys(config["img"])]);
+        const mode = (m, key) => config[m][key] ?? config[m]["default"];
+
+        for (const key of keys) data.push([key, mode("txt", key), mode("img", key)].join(","));
 
         label.value = data.join("\n");
         updateInput(label);

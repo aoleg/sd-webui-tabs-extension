@@ -17,7 +17,7 @@ class TabsEx(scripts.Script):
     data: str = None
 
     s_toggles: list[gr.components.Component] = None
-    t2i_done: bool = False
+    script_lists: int = 0
 
     def __init__(self):
         if TabsEx.data is None:
@@ -32,6 +32,8 @@ class TabsEx(scripts.Script):
     def ui(self, is_img2img):
         if is_img2img:
             return None
+
+        TabsEx.script_lists = 0  # "Reload UI" builds the UI again
 
         if getattr(opts, "tabs_ex_scripts_toggle", False):
             with gr.Group(visible=HIDDEN):
@@ -96,13 +98,18 @@ if getattr(opts, "tabs_ex_scripts_toggle", False):
 
         assert isinstance(component, gr.Dropdown)
 
-        if TabsEx.t2i_done is True:
+        # reForge also builds a Scripts dropdown for the Video and Audio tabs
+        index = TabsEx.script_lists
+        TabsEx.script_lists += 1
+
+        if index == 0:
+            btn, c = TabsEx.s_toggles[0:2]
+            ss: list = scripts.scripts_txt2img.selectable_scripts
+        elif index == 1:
             btn, c = TabsEx.s_toggles[2:4]
             ss: list = scripts.scripts_img2img.selectable_scripts
         else:
-            btn, c = TabsEx.s_toggles[0:2]
-            ss: list = scripts.scripts_txt2img.selectable_scripts
-            TabsEx.t2i_done = True
+            return
 
         def _toggle(current: int, cache: str):
             if not current or current == "None":

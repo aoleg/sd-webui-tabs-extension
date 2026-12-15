@@ -19,6 +19,12 @@ class TabsExtensionConfigs {
         return document.getElementById("setting_tabs_ex_delay")?.querySelector("input[type=range]")?.value ?? 50;
     }
 
+    /** @returns {string} */
+    static get color() {
+        const value = TabsExtensionConfigs.#option("act_color") ?? document.getElementById("setting_tabs_ex_act_color")?.querySelector("input, textarea")?.value;
+        return String(value ?? "").trim();
+    }
+
     /**
      * Read from the global "opts" first, as the Settings tab may not be mounted yet (reForge)
      * @param {string} key @returns {any}
@@ -88,7 +94,11 @@ class TabsExtensionConfigs {
 
         for (const key of keys) data.push([key, mode("txt", key), mode("img", key)].join(","));
 
-        label.value = data.join("\n");
+        // skip the request if nothing changed
+        const csv = data.join("\n");
+        if (label.value.replace(/\r/g, "").trim() === csv) return;
+
+        label.value = csv;
         updateInput(label);
 
         document.getElementById("TABSEX_BTN").click();

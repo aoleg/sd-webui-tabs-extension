@@ -177,6 +177,7 @@ class TabsExtension {
             // Check if already Enabled on Start; Link the Elements to Change Color if Enabled
             this.#enablePairs.push([enableToggle, tabButton]);
             tabButton.classList.toggle("active", enableToggle.checked);
+            enableToggle.addEventListener("change", () => tabButton.classList.toggle("active", enableToggle.checked));
         }
 
         // Hide Empty Containers
@@ -242,6 +243,9 @@ class TabsExtension {
 
     static async init() {
         this.#config = new TabsExtensionConfigs();
+
+        const color = TabsExtensionConfigs.color;
+        if (color) document.body.style.setProperty("--tabs-highlight-color", color);
         const configs = this.#config.parseConfigs();
         let success = false;
 

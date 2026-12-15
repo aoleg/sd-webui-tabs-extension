@@ -33,7 +33,9 @@ class TabsEx(scripts.Script):
         if is_img2img:
             return None
 
-        TabsEx.script_lists = 0  # "Reload UI" builds the UI again
+        # "Reload UI" builds the UI again
+        TabsEx.script_lists = 0
+        TabsEx.data = TabsEx._load_data()
 
         if getattr(opts, "tabs_ex_scripts_toggle", False):
             with gr.Group(visible=HIDDEN):
@@ -85,6 +87,7 @@ class TabsEx(scripts.Script):
                 print("\n[TabsExtension] Saving New Config...\n")
                 with open(CONFIG_FILE, "w+", encoding="utf-8") as csv_file:
                     csv_file.write(data)
+                TabsEx.data = data
         except Exception:
             raise gr.Error("[TabsExtension] Failed to save config...")
 

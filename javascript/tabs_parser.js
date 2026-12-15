@@ -67,7 +67,7 @@ class TabsExtensionParser {
 
         const isInput = accordion.classList.contains("input-accordion");
 
-        if (isInput) this.#linkCheckbox(content, accordion);
+        const dummy = isInput ? this.#linkCheckbox(content, accordion) : null;
 
         node.style.display = "none";
         if (accordion.id && !accordion.id.startsWith("component-")) {
@@ -75,9 +75,13 @@ class TabsExtensionParser {
             accordion.id = `.${accordion.id}`;
 
             if (isInput) {
-                // Prevent Errors in Console...
-                content.visibleCheckbox = { checked: null };
-                content.onVisibleCheckboxChange = () => { };
+                // Pasting infotext calls inputAccordionChecked() with this id;
+                // only sync the dummy Checkbox, as opening the hidden Accordion would also show this content
+                content.visibleCheckbox = accordion.querySelector(".input-accordion-checkbox");
+                content.onVisibleCheckboxChange = () => {
+                    dummy.checked = content.visibleCheckbox.checked;
+                    dummy.dispatchEvent(new Event("change"));
+                };
             }
         }
 
@@ -88,6 +92,7 @@ class TabsExtensionParser {
     /**
      * Dummy Checkbox synced with the original InputAccordion Checkbox
      * @param {HTMLDivElement} content @param {HTMLInputElement} accordion
+     * @returns {HTMLInputElement}
      */
     static #linkCheckbox(content, accordion) {
         const checkbox = accordion.querySelector(".input-accordion-checkbox");
@@ -103,6 +108,7 @@ class TabsExtensionParser {
         checkbox.onchange = () => sync(checkbox, dummy.checkbox);
 
         content.insertBefore(dummy, content.firstElementChild);
+        return dummy.checkbox;
     }
 
     /**
